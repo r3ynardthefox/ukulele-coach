@@ -1,0 +1,7 @@
+# Local-only handover notes
+STATUS.md
+DESIGN-HANDOVER.md
+
+# Editor/OS cruft
+.DS_Store
+*.swp
