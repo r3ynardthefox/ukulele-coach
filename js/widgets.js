@@ -5,15 +5,13 @@ import { unlock, strum, pluck, fretFreq, getCtx } from './audio.js';
 
 const STR = ['G', 'C', 'E', 'A'];
 
-// Upright neck: nut at top, strings G C E A left to right, 5 frets.
+// Upright neck drawn as a printed chord box: nut at top, strings G C E A left to right, 5 frets.
 export function chordSVG(name, cls = '') {
   const c = CHORDS[name];
   const x = i => 30 + i * 40, y = f => 40 + f * 38;
   let s = `<svg class="chord-svg ${cls}" viewBox="0 0 180 262" role="img" aria-label="${name} chord diagram">`;
-  s += `<rect x="22" y="40" width="136" height="190" rx="4" class="cd-wood"/>`;
-  for (let f = 1; f <= 5; f++) s += `<line x1="22" x2="158" y1="${y(f)}" y2="${y(f)}" class="cd-fret"/>`;
-  s += `<rect x="18" y="34" width="144" height="9" rx="2" class="cd-nut"/>`;
-  [3, 5].forEach(f => s += `<circle cx="90" cy="${y(f) - 19}" r="5" class="cd-inlay"/>`);
+  for (let f = 1; f <= 5; f++) s += `<line x1="29" x2="151" y1="${y(f)}" y2="${y(f)}" class="cd-fret"/>`;
+  s += `<rect x="28" y="34" width="124" height="9" rx="1.5" class="cd-nut"/>`;
   STR.forEach((n, i) => {
     s += `<line x1="${x(i)}" x2="${x(i)}" y1="40" y2="230" class="cd-string" style="stroke-width:${2.6 - i * 0.3}"/>`;
     s += `<text x="${x(i)}" y="252" class="cd-label">${n}</text>`;
@@ -50,7 +48,7 @@ export function chordCard(name, { big = false } = {}) {
   const c = CHORDS[name];
   return `<figure class="chord-card ${big ? 'big' : ''}">
     ${chordSVG(name)}
-    <figcaption><b class="cname">${name}</b><span class="cnotes">Notes ${chordNotes(name).join(' · ')}</span>
+    <figcaption><b class="cname">${name}</b><span class="cnotes">Notes ${chordNotes(name).join(' ')}</span>
     <span class="ctip">${c.tip}</span>
     <span class="btnrow"><button class="btn" data-strum="${name}">Strum</button><button class="btn ghost" data-arp="${name}">Play each string</button></span></figcaption>
   </figure>`;
@@ -67,10 +65,10 @@ export function wireChordButtons(root) {
 export function player(el, preset) {
   const p = { strums: true, barsPerChord: 1, chords: [], ...preset };
   const chords = p.chords.length ? p.chords : null;
-  el.innerHTML = `<div class="player">
+  el.innerHTML = `<div class="player${p.quiet ? ' quiet' : ''}">
       <div class="pl-top">
         <div class="pl-chord"><span class="pl-now">${chords ? chords[0] : 'Count'}</span>${chords && chords.length > 1 ? `<span class="pl-next">next <b>${chords[1 % chords.length]}</b></span>` : ''}</div>
-        <div class="pl-count" aria-live="off">·</div>
+        <div class="pl-count" aria-live="off">–</div>
       </div>
       ${gridHTML(p.pattern)}
       <div class="pl-ctrl">
@@ -82,7 +80,7 @@ export function player(el, preset) {
   const $ = s => el.querySelector(s);
   let mine = false;
   const off = metro.on(ev => {
-    if (ev.type === 'stop' || ev.type === 'start') { mine = false; $('.play').textContent = 'Play'; $('.player').classList.remove('running'); gridMark(el, -1); $('.pl-count').textContent = '·'; }
+    if (ev.type === 'stop' || ev.type === 'start') { mine = false; $('.play').textContent = 'Play'; $('.player').classList.remove('running'); gridMark(el, -1); $('.pl-count').textContent = '–'; }
     if (!mine || ev.type !== 'step') return;
     gridMark(el, ev.stepInBar);
     if (ev.isBeat) {

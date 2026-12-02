@@ -20,24 +20,28 @@ export function render(main) {
         <p class="lede">Short lessons in order: first the beat, then chords, then songs. A little theory appears only when it helps.</p>
         <div class="progress"><div class="bar"><span style="width:${pct}%"></span></div><p><b>${doneCount}</b> of ${ALL.length} lessons done</p></div>
         ${next ? `<a class="continue" href="#/lesson/${next.id}">
-            <span class="c-unit">Unit ${next.ui + 1} · ${next.unit.title}</span>
-            <span class="c-title">${next.title}</span>
+            <span class="c-unit">${doneCount ? 'Up next' : 'Begin with'}: lesson ${ALL.indexOf(next) + 1}, in ${next.unit.title}</span>
+            <span class="c-title"><span class="hl">${next.title}</span></span>
             <span class="c-goal">${next.goal}</span>
             <span class="btn solid">${doneCount ? 'Continue' : 'Start here'}</span>
           </a>` : `<div class="continue"><span class="c-title">Every lesson done!</span><span class="c-goal">Keep logging practice and revisit the timing check now and then.</span></div>`}
       </div>
-      <ol class="neck" aria-label="Lesson path">
+      <ol class="neck" aria-label="Lessons">
         ${UNITS.map((u, ui) => {
           const open = unitOpen(ui);
           const n = u.lessons.filter(l => isDone(l.id)).length;
           return `<li class="unit ${open ? '' : 'locked'}">
-            <div class="fret-head"><span class="unum">Unit ${ui + 1}</span><h2>${u.title}</h2><span class="ucount">${n}/${u.lessons.length}</span></div>
+            <div class="fret-head"><h2><span class="unum">Unit ${ui + 1}</span> ${u.title}</h2><span class="ucount">${n} of ${u.lessons.length}</span></div>
             <p class="ublurb">${open ? u.blurb : `Unlocks after Unit ${ui}. You can still peek.`}</p>
             <ol class="lessons">
-              ${u.lessons.map(l => `<li><a class="lesson-row ${isDone(l.id) ? 'done' : ''} ${next && next.id === l.id ? 'next' : ''}" href="#/lesson/${l.id}">
-                <span class="marker" aria-hidden="true">${isDone(l.id) ? '<svg viewBox="0 0 20 20"><path d="M5 10.5l3.2 3L15 6.5"/></svg>' : ''}</span>
+              ${u.lessons.map(l => {
+                const done = isDone(l.id), isNext = next && next.id === l.id;
+                return `<li><a class="lesson-row ${done ? 'done' : ''} ${isNext ? 'next' : ''}" href="#/lesson/${l.id}">
+                <span class="marker" aria-hidden="true">${ALL.findIndex(a => a.id === l.id) + 1}</span>
                 <span class="ltxt"><b>${l.title}</b><span>${l.goal}</span></span>
-              </a></li>`).join('')}
+                <span class="sr-only">${done ? 'Done.' : isNext ? 'Up next.' : ''}</span>
+              </a></li>`;
+              }).join('')}
             </ol>
           </li>`;
         }).join('')}
@@ -56,8 +60,7 @@ export function renderLesson(main, id) {
   <section class="band lesson">
     <div class="wrap">
       <a class="back" href="#/learn">← All lessons</a>
-      <p class="kicker">Unit ${l.ui + 1}: ${l.unit.title} · Lesson ${l.li + 1} of ${l.unit.lessons.length}</p>
-      <h1>${l.title}</h1>
+      <h1><span class="lnum">Lesson ${idx + 1}, in ${l.unit.title}</span>${l.title}</h1>
       ${unitOpen(l.ui) ? '' : `<p class="note">You haven't finished Unit ${l.ui} yet. Peeking ahead is fine, but the earlier lessons make this one easier.</p>`}
       <div class="lesson-grid">
         <div class="lesson-tool">${toolHTML(l.tool)}</div>
@@ -68,7 +71,7 @@ export function renderLesson(main, id) {
           <p class="tip"><b>Tip:</b> ${l.tip}</p>
           <div class="done-row">
             <button class="btn ${isDone(l.id) ? 'ghost' : 'solid'}" id="mark-done">${isDone(l.id) ? 'Done ✓ (tap to undo)' : 'Mark lesson done'}</button>
-            ${nxt ? `<a class="btn ghost" href="#/lesson/${nxt.id}">Next: ${nxt.title} →</a>` : `<a class="btn ghost" href="#/learn">Back to the path</a>`}
+            ${nxt ? `<a class="btn ghost" href="#/lesson/${nxt.id}">Next lesson: ${nxt.title}</a>` : `<a class="btn ghost" href="#/learn">Back to all lessons</a>`}
           </div>
         </div>
       </div>

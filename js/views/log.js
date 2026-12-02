@@ -73,7 +73,7 @@ export function render(main) {
       <div class="panel">
         <h2>Back up your progress</h2>
         <p>Everything is stored in this browser only. Export a backup file now and then, especially before clearing Safari data.</p>
-        <div class="btnrow"><button class="btn ghost" id="export">Export backup</button><label class="btn ghost" for="import">Import backup</label><input id="import" type="file" accept="application/json,.json" hidden></div>
+        <div class="btnrow"><button class="btn ghost" id="export">Export backup</button><button class="btn ghost" id="import-btn" type="button">Import backup</button><input id="import" type="file" accept="application/json,.json" hidden></div>
         <p class="hint" id="backup-msg"></p>
         <details><summary>Reset everything</summary><p>Deletes all lessons done, sessions, scores and settings on this device.</p><button class="btn danger" id="reset">Delete all my data</button></details>
       </div>
@@ -86,8 +86,7 @@ export function render(main) {
   function refresh() {
     const s = stats(st.sessions);
     $('#streak').textContent = s.cur;
-    $('#streak-lab').textContent = 'day streak';
-    if (s.cur && !s.practisedToday) $('#streak-lab').textContent += ' · practise today to keep it';
+    $('#streak-lab').innerHTML = `${s.cur === 1 ? 'day' : 'days'} in a row${s.cur && !s.practisedToday ? '<small>Practise today to keep it going.</small>' : ''}`;
     $('#figs').innerHTML = [
       ['This week', fmtMin(s.week)], ['Best streak', `${s.best} ${s.best === 1 ? 'day' : 'days'}`],
       ['Total', fmtMin(s.total)], ['Sessions', st.sessions.length],
@@ -141,7 +140,9 @@ export function render(main) {
         const future = date > now;
         const m = mins[key] || 0;
         if (m && d > 0 && mins[ymd(addDays(date, -1))]) ribbons += `<rect x="${cx - cw}" y="${cy - size * 0.22}" width="${cw}" height="${size * 0.44}" class="ribbon"/>`;
-        cells += future ? '' : `<rect x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${size * 0.28}" class="c${lvl(m)}${key === today() ? ' today' : ''}" data-d="${key}" data-m="${m}"><title>${key}: ${m ? m + ' min' : 'no practice'}</title></rect>`;
+        const isToday = key === today();
+        if (isToday) cells += `<rect x="${cx - size / 2 - 5}" y="${cy - size / 2 - 5}" width="${size + 10}" height="${size + 10}" rx="${size * 0.28 + 4}" class="today-ring"/>`;
+        cells += future ? '' : `<rect x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${size * 0.28}" class="c${lvl(m)}${isToday ? ' today' : ''}" data-d="${key}" data-m="${m}"><title>${key}${isToday ? ' (today)' : ''}: ${m ? m + ' min' : 'no practice'}</title></rect>`;
       }
     }
     cal.querySelector('svg').innerHTML = s + ribbons + cells;
@@ -212,6 +213,7 @@ export function render(main) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     $('#backup-msg').textContent = 'Backup downloaded.';
   });
+  $('#import-btn').addEventListener('click', () => $('#import').click());
   $('#import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try {

@@ -38,7 +38,7 @@ export function render(main) {
   <section class="band tune-stage">
     <div class="wrap tune-grid">
       <div class="tune-head">
-        <h1>Tune</h1>
+        <h1>Tune your ukulele</h1>
         ${headstockSVG()}
         <p class="hint center">Tap a peg to hear its string</p>
       </div>
@@ -59,7 +59,7 @@ export function render(main) {
           <li>Pluck one string and let it ring. Pluck it hard enough to hear, but don't strum.</li>
           <li>Needle left = <b>flat</b> (too low): tighten the peg. Needle right = <b>sharp</b> (too high): loosen it.</li>
           <li>Turn in small amounts and wait a moment for the needle to settle.</li>
-          <li>When the dial turns green you're within 5 cents. Move on to the next string, then check all four again.</li>
+          <li>When the needle sits in the highlighted zone and it says <b>in tune</b>, you're within 5 cents. Move on to the next string, then check all four again.</li>
         </ol>
       </div>
       <div class="panel">
@@ -117,7 +117,7 @@ export function render(main) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; analyser = null; hist = [];
     setSession('playback'); keepAwake(false);
-    $('#mic').textContent = 'Use microphone'; $('#mic-msg').textContent = '';
+    $('#mic').textContent = 'Use microphone'; $('#mic-msg').textContent = ''; $('#advice').innerHTML = '&nbsp;';
     show(null);
   }
 
@@ -141,6 +141,7 @@ export function render(main) {
     if (!f) {
       needle.setAttribute('transform', 'rotate(0 150 150)');
       gauge.classList.remove('good', 'near');
+      $('#advice').classList.remove('good');
       if (stream) { $('#note').textContent = '–'; $('#hz').textContent = 'Pluck a string'; $('#advice').innerHTML = '&nbsp;'; }
       main.querySelectorAll('.peg').forEach((p, j) => p.classList.toggle('hear', false));
       return;
@@ -149,13 +150,15 @@ export function render(main) {
     const c = centsOff(f, STRINGS[s].freq);
     const midi = Math.round(69 + 12 * Math.log2(f / 440));
     $('#note').textContent = noteName(midi);
-    $('#hz').textContent = `${f.toFixed(1)} Hz · string ${STRINGS[s].name}`;
+    $('#hz').textContent = `${f.toFixed(1)} Hz, string ${STRINGS[s].name}`;
     const clamped = Math.max(-50, Math.min(50, c));
     needle.setAttribute('transform', `rotate(${clamped * 1.4} 150 150)`);
     const good = Math.abs(c) <= 5;
     gauge.classList.toggle('good', good); gauge.classList.toggle('near', !good && Math.abs(c) <= 15);
-    $('#advice').textContent = Math.abs(c) > 300 ? `That's far from ${STRINGS[s].name}. Check which string you plucked.` :
-      good ? `${STRINGS[s].name} is in tune` : c < 0 ? `${Math.round(-c)} cents flat: tighten ${STRINGS[s].name}` : `${Math.round(c)} cents sharp: loosen ${STRINGS[s].name}`;
+    const adv = $('#advice');
+    adv.classList.toggle('good', good);
+    adv.innerHTML = Math.abs(c) > 300 ? `That's far from ${STRINGS[s].name}. Check which string you plucked.` :
+      good ? `<span>✓ ${STRINGS[s].name} is in tune</span>` : c < 0 ? `${Math.round(-c)} cents flat: tighten ${STRINGS[s].name}` : `${Math.round(c)} cents sharp: loosen ${STRINGS[s].name}`;
     main.querySelectorAll('.peg').forEach((p, j) => p.classList.toggle('hear', j === s));
   }
 
@@ -167,7 +170,6 @@ function headstockSVG() {
   const strX = [100, 113, 127, 140];
   let s = `<svg class="headstock" viewBox="0 0 240 280" role="group" aria-label="Headstock with four tuning pegs">
     <path class="hs-wood" d="M70 20 Q120 4 170 20 L176 210 Q120 222 64 210 Z"/>
-    <path class="hs-grain" d="M86 30 Q92 120 84 205 M120 16 Q126 120 118 214 M152 30 Q148 120 156 205"/>
     <rect class="hs-neck" x="88" y="212" width="64" height="68"/>
     <rect class="cd-nut" x="86" y="206" width="68" height="9" rx="2"/>`;
   PEG.forEach((p, i) => {
@@ -180,6 +182,7 @@ function headstockSVG() {
     s += `<g class="peg" tabindex="0" role="button" aria-label="Play ${STRINGS[i].name} string">
       <circle class="post" cx="${postX}" cy="${p.y}" r="7"/>
       <rect class="shaft" x="${Math.min(postX, p.x)}" y="${p.y - 4}" width="${Math.abs(postX - p.x)}" height="8"/>
+      <rect class="hit" x="${bx - 10}" y="${p.y - 30}" width="56" height="60" rx="18"/>
       <rect class="button" x="${bx}" y="${p.y - 22}" width="36" height="44" rx="14"/>
       <text x="${bx + 18}" y="${p.y + 7}" class="peg-label">${STRINGS[i].name}</text>
     </g>`;

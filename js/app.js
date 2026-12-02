@@ -38,8 +38,12 @@ function route() {
     main.innerHTML = `<section class="band"><div class="wrap"><h1>Something went wrong</h1><p>${String(e.message).replace(/</g, '&lt;')}</p><a class="btn solid" href="#/learn">Back to lessons</a></div></section>`;
   }
   const tab = key === 'lesson' ? 'learn' : key;
-  nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  document.title = `${VIEWS[key][1]} · Ukulele Coach`;
+  nav.querySelectorAll('a').forEach(a => {
+    const on = a.dataset.tab === tab;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  document.title = `${VIEWS[key][1]} – Ukulele Coach`;
   if (!query || !/check|drill/.test(query)) window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }

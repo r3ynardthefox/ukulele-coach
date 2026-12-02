@@ -75,7 +75,7 @@ export function render(main, arg, params) {
     main.querySelectorAll('[data-pair]').forEach(c => c.classList.toggle('on', c.dataset.pair === key));
     $('#drill-pair').textContent = `${pair[0]} ⇄ ${pair[1]}`;
     if (stopPlayer) stopPlayer();
-    stopPlayer = player($('#play-slot'), { pattern: 'down4', bpm: 60, chords: pair, strums: true });
+    stopPlayer = player($('#play-slot'), { pattern: 'down4', bpm: 60, chords: pair, strums: true, quiet: true });
     showBests();
   }
   $('#pa').addEventListener('change', setPair);

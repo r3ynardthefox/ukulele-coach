@@ -20,7 +20,14 @@ export function render(main, _arg, params) {
       <div class="stage-right">
         <div id="dots" class="dots"></div>
         <div id="grid-slot"></div>
-        <button class="btn play huge" id="play">Play</button>
+        <div class="stage-ctrl">
+          <div class="stepper">
+            <button class="btn icon" data-bpm="-5" aria-label="Slower by 5">−</button>
+            <span class="bpm-big"><output id="bpm-out" aria-live="polite">${R.bpm}</output><span>BPM</span></span>
+            <button class="btn icon" data-bpm="5" aria-label="Faster by 5">+</button>
+          </div>
+          <button class="btn play huge" id="play">Play</button>
+        </div>
       </div>
     </div>
   </section>
@@ -28,11 +35,7 @@ export function render(main, _arg, params) {
     <div class="wrap ctrl-grid">
       <div class="panel">
         <h2>Tempo</h2>
-        <div class="tempo-row">
-          <button class="btn icon" data-bpm="-5" aria-label="Slower by 5">−</button>
-          <label class="bpm-big"><output id="bpm-out">${R.bpm}</output><span>BPM</span></label>
-          <button class="btn icon" data-bpm="5" aria-label="Faster by 5">+</button>
-        </div>
+        <p class="hint">Use − and + next to Play for small steps. Slide for big jumps, or tap the speed you want.</p>
         <input type="range" id="bpm" min="40" max="160" value="${R.bpm}" aria-label="Tempo in BPM">
         <div class="btnrow"><button class="btn ghost" id="tap-tempo">Tap tempo</button><span class="hint" id="tap-hint">Tap 4+ times at the speed you want</span></div>
       </div>
@@ -58,7 +61,7 @@ export function render(main, _arg, params) {
     <div class="wrap check-grid">
       <div>
         <h2>Timing check</h2>
-        <p>After a one-bar count-in, tap the pad on every beat for 4 bars. Each tap is drawn as a dot: left of the line is early (rushing), right is late (dragging).</p>
+        <p>After a one-bar count-in, tap the pad on every beat for 4 bars. Each tap is drawn as a mark: left of the line is early (rushing), right is late (dragging).</p>
         <p class="calib" id="calib"></p>
         <div class="btnrow"><button class="btn solid" id="start-check">Start check at <span class="cb">${R.bpm}</span> BPM</button><button class="btn ghost" id="start-cal">Calibrate</button></div>
         <ul class="history" id="history"></ul>
@@ -66,6 +69,7 @@ export function render(main, _arg, params) {
       <div>
         <button class="pad" id="pad" aria-label="Tap pad">Tap here on every beat<span id="pad-sub">or press the space bar</span></button>
         <div class="fig strip" id="strip"><svg></svg></div>
+        <p class="hint legend"><span>● within 30 ms</span><span>○ within 80 ms</span><span>× further off</span></p>
         <p class="result" id="result"></p>
       </div>
     </div>
@@ -93,13 +97,16 @@ export function render(main, _arg, params) {
   }
 
   let mode = 'free'; // free | check | cal
+  let run = 0;       // bumped on every start, so a late 'finished' from an old run is ignored
   offs.push(metro.on(ev => {
     if (ev.type === 'start' || ev.type === 'stop') {
-      $('#play').textContent = metro.running && mode === 'free' ? 'Stop' : 'Play';
+      const playing = metro.running && mode === 'free';
+      $('#play').textContent = playing ? 'Stop' : 'Play';
+      $('.stage').classList.toggle('running', playing);
       if (ev.type === 'stop') { gridMark(main, -1); main.querySelectorAll('#dots span').forEach(d => d.className = ''); }
     }
     if (ev.type === 'sched' && mode !== 'free' && ev.isBeat && !ev.counting) targets.push(ev.time);
-    if (ev.type === 'finished' && mode !== 'free') setTimeout(finishCheck, 400);
+    if (ev.type === 'finished' && mode !== 'free') { const r = run; setTimeout(() => { if (r === run && mode !== 'free') finishCheck(); }, 400); }
     if (ev.type !== 'step') return;
     gridMark(main, ev.stepInBar);
     if (ev.isBeat) {
@@ -117,7 +124,7 @@ export function render(main, _arg, params) {
 
   $('#play').addEventListener('click', () => {
     if (metro.running) { metro.stop(); return; }
-    mode = 'free'; metro.start(config());
+    run++; mode = 'free'; $('#pad').classList.remove('live'); metro.start(config());
   });
   main.addEventListener('click', e => {
     const b = e.target.closest('[data-bpm]'); if (b) setBpm(R.bpm + +b.dataset.bpm);
@@ -180,7 +187,7 @@ export function render(main, _arg, params) {
 
   function begin(m) {
     unlock();
-    mode = m; targets = []; hits = [];
+    run++; mode = m; targets = []; hits = [];
     $('#result').textContent = m === 'cal' ? 'Calibrating: tap on each click, as accurately as you can.' : 'Count-in… then tap every beat.';
     $('#pad').classList.add('live');
     drawStrip([]);
@@ -221,7 +228,7 @@ export function render(main, _arg, params) {
   function finishCheck() {
     const m = mode; mode = 'free';
     $('#pad').classList.remove('live');
-    $('#play').textContent = 'Play';
+    $('#play').textContent = 'Play'; $('.stage').classList.remove('running');
     if (m === 'cal') {
       const d = match(0).filter(v => v !== null).sort((a, b) => a - b);
       if (d.length < 5) { $('#result').textContent = 'Not enough taps to calibrate. Try again and tap on every click.'; return; }
@@ -263,8 +270,12 @@ export function render(main, _arg, params) {
     [-100, 100].forEach(v => s += `<text x="${x(v)}" y="${H - 8}" class="tick" text-anchor="middle">${v > 0 ? '+' : '−'}${Math.abs(v)} ms</text>`);
     d.forEach((v, i) => {
       if (v === null) { s += `<text x="${x(0)}" y="${y(i) + 4}" class="miss" text-anchor="middle">missed</text>`; return; }
-      const cls = Math.abs(v) <= 30 ? 'good' : Math.abs(v) <= 80 ? 'ok' : 'off';
-      s += `<circle cx="${x(v)}" cy="${y(i)}" r="${Math.min(7, (H - top - bot) / n / 2.4)}" class="${cls}"><title>Beat ${i + 1}: ${v > 0 ? '+' : ''}${Math.round(v)} ms</title></circle>`;
+      // Told apart by shape, not colour: ● within 30 ms, ○ within 80 ms, × further off.
+      const a = Math.abs(v), cx = x(v), cy = y(i), r = Math.min(7, (H - top - bot) / n / 2.4);
+      const title = `<title>Beat ${i + 1}: ${v > 0 ? '+' : ''}${Math.round(v)} ms</title>`;
+      s += a <= 30 ? `<circle cx="${cx}" cy="${cy}" r="${r}" class="good">${title}</circle>`
+        : a <= 80 ? `<circle cx="${cx}" cy="${cy}" r="${r - 1}" class="ok">${title}</circle>`
+        : `<path d="M${cx - r} ${cy - r}L${cx + r} ${cy + r}M${cx + r} ${cy - r}L${cx - r} ${cy + r}" class="off">${title}</path>`;
     });
     if (!d.length) s += `<text x="${W / 2}" y="${H / 2}" class="lab" text-anchor="middle">Your taps will appear here</text>`;
     svg.innerHTML = s;

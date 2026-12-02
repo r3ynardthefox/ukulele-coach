@@ -1,7 +1,10 @@
 # Local-only handover notes
 STATUS.md
-DESIGN-HANDOVER.md
+TODO.md
 
 # Editor/OS cruft
 .DS_Store
 *.swp
+
+# Local Claude Code preview config
+.claude/

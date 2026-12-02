@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#b5541c"/>
-  <rect x="232" y="56" width="48" height="210" rx="10" fill="#5a2a10"/>
-  <rect x="220" y="40" width="72" height="56" rx="14" fill="#3b1a09"/>
-  <circle cx="256" cy="300" r="92" fill="#f2c48d"/>
-  <circle cx="256" cy="380" r="104" fill="#f2c48d"/>
-  <circle cx="256" cy="322" r="40" fill="#3b1a09"/>
-  <rect x="216" y="420" width="80" height="16" rx="6" fill="#5a2a10"/>
-  <g stroke="#fff6ea" stroke-width="5"><line x1="241" y1="70" x2="241" y2="428"/><line x1="251" y1="70" x2="251" y2="428"/><line x1="261" y1="70" x2="261" y2="428"/><line x1="271" y1="70" x2="271" y2="428"/></g>
+  <rect width="512" height="512" rx="112" fill="#1f2b5c"/>
+  <g stroke="#ecefe7" stroke-width="10" stroke-linecap="square">
+    <line x1="146" y1="150" x2="146" y2="430"/><line x1="219" y1="150" x2="219" y2="430"/>
+    <line x1="292" y1="150" x2="292" y2="430"/><line x1="366" y1="150" x2="366" y2="430"/>
+    <line x1="146" y1="220" x2="366" y2="220"/><line x1="146" y1="290" x2="366" y2="290"/>
+    <line x1="146" y1="360" x2="366" y2="360"/><line x1="146" y1="430" x2="366" y2="430"/>
+  </g>
+  <rect x="136" y="118" width="240" height="32" rx="4" fill="#ecefe7"/>
+  <circle cx="366" cy="325" r="34" fill="#f5c518"/>
+  <g fill="none" stroke="#ecefe7" stroke-width="9"><circle cx="146" cy="76" r="20"/><circle cx="219" cy="76" r="20"/><circle cx="292" cy="76" r="20"/></g>
 </svg>
