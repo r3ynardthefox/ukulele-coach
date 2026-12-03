@@ -1,7 +1,7 @@
 import { UNITS, ALL, byId } from '../../data/lessons.js';
 import * as store from '../store.js';
-import { chordCard, wireChordButtons, player } from '../widgets.js';
-import { unlock, pluck, STRINGS } from '../audio.js';
+import { chordCard, wireChordButtons, player, playString } from '../widgets.js';
+import { STRINGS } from '../audio.js';
 
 const isDone = id => !!store.get().done[id];
 const unitDone = u => u.lessons.every(l => isDone(l.id));
@@ -87,7 +87,7 @@ export function renderLesson(main, id) {
   }
   if (t && t.type === 'tuner') tool.addEventListener('click', e => {
     const b = e.target.closest('[data-ref]'); if (!b) return;
-    unlock(); pluck(STRINGS[+b.dataset.ref].freq, 0, 0.7);
+    playString(+b.dataset.ref);
   });
   if (!t) tool.remove();
 

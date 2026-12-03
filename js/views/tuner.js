@@ -1,5 +1,6 @@
 import { unlock, pluck, STRINGS, setSession, keepAwake } from '../audio.js';
 import { noteName } from '../../data/chords.js';
+import { playString } from '../widgets.js';
 
 // YIN pitch detection on one analyser frame. Returns Hz or -1.
 export function detectPitch(buf, sr) {
@@ -72,15 +73,20 @@ export function render(main) {
     </div>
   </section>`;
   const $ = s => main.querySelector(s);
+  // Looked up once: show() runs on every animation frame while the mic is on.
+  const pegs = [...main.querySelectorAll('.peg')];
+  const needleEl = $('#needle'), gaugeEl = $('.gauge'), noteEl = $('#note'), hzEl = $('#hz'), advEl = $('#advice');
+  let advHtml = '&nbsp;';
+  const setAdvice = h => { if (h !== advHtml) advEl.innerHTML = advHtml = h; };
 
   function selectPeg(i) {
     target = target === i ? -1 : i;
-    main.querySelectorAll('.peg').forEach((p, j) => p.classList.toggle('sel', j === target));
-    if (target >= 0) { unlock(); pluck(STRINGS[i].freq, 0, 0.7); }
+    pegs.forEach((p, j) => p.classList.toggle('sel', j === target));
+    if (target >= 0) playString(i);
     setLoop();
     if (!stream) { $('#note').textContent = target >= 0 ? STRINGS[target].name : '–'; $('#hz').textContent = target >= 0 ? `${STRINGS[target].freq.toFixed(1)} Hz reference` : 'Start the mic, then pluck a string'; }
   }
-  main.querySelectorAll('.peg').forEach((p, i) => {
+  pegs.forEach((p, i) => {
     p.addEventListener('click', () => selectPeg(i));
     p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPeg(i); } });
   });
@@ -117,7 +123,7 @@ export function render(main) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; analyser = null; hist = [];
     setSession('playback'); keepAwake(false);
-    $('#mic').textContent = 'Use microphone'; $('#mic-msg').textContent = ''; $('#advice').innerHTML = '&nbsp;';
+    $('#mic').textContent = 'Use microphone'; $('#mic-msg').textContent = ''; setAdvice('&nbsp;');
     show(null);
   }
 
@@ -137,29 +143,27 @@ export function render(main) {
   }
 
   function show(f) {
-    const needle = $('#needle'), gauge = $('.gauge');
     if (!f) {
-      needle.setAttribute('transform', 'rotate(0 150 150)');
-      gauge.classList.remove('good', 'near');
-      $('#advice').classList.remove('good');
-      if (stream) { $('#note').textContent = '–'; $('#hz').textContent = 'Pluck a string'; $('#advice').innerHTML = '&nbsp;'; }
-      main.querySelectorAll('.peg').forEach((p, j) => p.classList.toggle('hear', false));
+      needleEl.setAttribute('transform', 'rotate(0 150 150)');
+      gaugeEl.classList.remove('good', 'near');
+      advEl.classList.remove('good');
+      if (stream) { noteEl.textContent = '–'; hzEl.textContent = 'Pluck a string'; setAdvice('&nbsp;'); }
+      pegs.forEach(p => p.classList.remove('hear'));
       return;
     }
     const s = target >= 0 ? target : STRINGS.reduce((best, st, i) => Math.abs(centsOff(f, st.freq)) < Math.abs(centsOff(f, STRINGS[best].freq)) ? i : best, 0);
     const c = centsOff(f, STRINGS[s].freq);
     const midi = Math.round(69 + 12 * Math.log2(f / 440));
-    $('#note').textContent = noteName(midi);
-    $('#hz').textContent = `${f.toFixed(1)} Hz, string ${STRINGS[s].name}`;
+    noteEl.textContent = noteName(midi);
+    hzEl.textContent = `${f.toFixed(1)} Hz, string ${STRINGS[s].name}`;
     const clamped = Math.max(-50, Math.min(50, c));
-    needle.setAttribute('transform', `rotate(${clamped * 1.4} 150 150)`);
+    needleEl.setAttribute('transform', `rotate(${clamped * 1.4} 150 150)`);
     const good = Math.abs(c) <= 5;
-    gauge.classList.toggle('good', good); gauge.classList.toggle('near', !good && Math.abs(c) <= 15);
-    const adv = $('#advice');
-    adv.classList.toggle('good', good);
-    adv.innerHTML = Math.abs(c) > 300 ? `That's far from ${STRINGS[s].name}. Check which string you plucked.` :
-      good ? `<span>✓ ${STRINGS[s].name} is in tune</span>` : c < 0 ? `${Math.round(-c)} cents flat: tighten ${STRINGS[s].name}` : `${Math.round(c)} cents sharp: loosen ${STRINGS[s].name}`;
-    main.querySelectorAll('.peg').forEach((p, j) => p.classList.toggle('hear', j === s));
+    gaugeEl.classList.toggle('good', good); gaugeEl.classList.toggle('near', !good && Math.abs(c) <= 15);
+    advEl.classList.toggle('good', good);
+    setAdvice(Math.abs(c) > 300 ? `That's far from ${STRINGS[s].name}. Check which string you plucked.` :
+      good ? `<span>✓ ${STRINGS[s].name} is in tune</span>` : c < 0 ? `${Math.round(-c)} cents flat: tighten ${STRINGS[s].name}` : `${Math.round(c)} cents sharp: loosen ${STRINGS[s].name}`);
+    pegs.forEach((p, j) => p.classList.toggle('hear', j === s));
   }
 
   return () => { stopMic(); clearInterval(loopTimer); };
@@ -204,8 +208,8 @@ function gaugeSVG() {
     <path d="${arc(-70, 70, 118)}" class="arc"/>
     <path d="${arc(-7, 7, 118)}" class="arc-in"/>
     ${ticks}
-    <text x="${lx}" y="${ly + 4}" class="glab" text-anchor="middle">flat</text>
-    <text x="${rx}" y="${ry + 4}" class="glab" text-anchor="middle">sharp</text>
+    <text x="${lx}" y="${ly + 4}" class="lab" text-anchor="middle">flat</text>
+    <text x="${rx}" y="${ry + 4}" class="lab" text-anchor="middle">sharp</text>
     <g id="needle" transform="rotate(0 150 150)"><line x1="150" y1="150" x2="150" y2="42" class="needle"/><circle cx="150" cy="150" r="9" class="hub"/></g>
   </svg>`;
 }

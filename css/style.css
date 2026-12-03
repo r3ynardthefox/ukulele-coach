@@ -47,7 +47,7 @@ a{color:var(--ink);text-decoration-thickness:1.5px;text-underline-offset:3px}
 b{font-weight:700}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* The highlighter stroke: a flat swipe across the lower two-thirds of the line. */
-.hl{background:var(--swipe);color:var(--on-hi);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .12em;margin:0 -.12em}
+.hl,.lesson-row.next .ltxt b{background:var(--swipe);color:var(--on-hi);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .12em;margin:0 -.12em}
 
 /* ---------- Frame ---------- */
 .topbar{display:none}
@@ -146,7 +146,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:4px 0}
 .lesson-row .marker{width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font:400 16px/1 var(--display);font-variant-numeric:lining-nums}
 .lesson-row.done .marker{background:var(--ink);color:var(--paper)}
 .lesson-row.next .marker{background:var(--hi);border-color:var(--on-hi);color:var(--on-hi)}
-.lesson-row.next .ltxt b{background:var(--swipe);color:var(--on-hi);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .12em;margin:0 -.12em}
 .ltxt{display:flex;flex-direction:column;align-items:flex-start}
 .ltxt b{font-size:17px}
 .ltxt>span{font-size:15px;color:var(--faded);line-height:1.35}
@@ -236,6 +235,10 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:4px 0}
 .bpm b{font:400 26px var(--display);color:var(--on-plate)}
 .pl-seq{margin:12px 0 0;font-size:15px;color:var(--plate-faded)}
 .pl-seq b{color:var(--on-plate)}
+/* Shown only when iOS kept the audio paused and Play had to give up. */
+.pl-msg,.stage-msg{margin:10px 0 0;font-weight:700;font-size:16px}
+/* Kept rendered (not display:none) so screen readers announce text written into these live regions. */
+.pl-msg:empty,.stage-msg:empty{margin:0}
 
 /* ---------- Rhythm ---------- */
 .stage-grid{display:grid;gap:18px}
@@ -302,7 +305,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:4px 0}
 .headstock{display:block;margin:0 auto;width:100%;max-width:300px;height:auto}
 .hs-wood,.hs-neck{fill:var(--paper);stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
 .hs-string{fill:none;stroke:var(--ink);stroke-width:1.4}
-.headstock .cd-nut{fill:var(--ink)}
 .peg{cursor:pointer;outline:none}
 .peg .post{fill:var(--paper);stroke:var(--ink);stroke-width:1.8}
 .peg .shaft{fill:var(--ink)}
@@ -320,7 +322,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:4px 0}
 .gauge .arc-in{fill:none;stroke:color-mix(in oklab,var(--hi) 55%,var(--paper));stroke-width:14}
 .gauge .tick{stroke:var(--faded);stroke-width:2}
 .gauge .tick.zero{stroke:var(--ink);stroke-width:4}
-.gauge .glab{font:700 14px var(--text);fill:var(--faded)}
 .gauge .needle{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .gauge .hub{fill:var(--ink)}
 #needle{transition:transform .12s linear}

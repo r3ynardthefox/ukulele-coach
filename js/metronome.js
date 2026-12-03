@@ -1,7 +1,7 @@
 // One shared metronome with lookahead scheduling: setInterval decides what to
 // play ~120 ms ahead on the audio clock, and requestAnimationFrame tells the
 // screen when each step actually sounds. Steps are eighth notes.
-import { getCtx, unlock, click, strum, keepAwake } from './audio.js';
+import { getCtx, unlock, markStale, click, strum, keepAwake } from './audio.js';
 import { CHORDS } from '../data/chords.js';
 
 export const PATTERNS = {
@@ -18,8 +18,9 @@ export const PATTERNS = {
 const m = {
   running: false, bpm: 70, pattern: 'down4', chords: ['C'], barsPerChord: 1,
   strums: true, click: true, countIn: 0, stopAfterBars: 0,
-  step: 0, nextTime: 0, timer: null, raf: 0, queue: [], listeners: new Set(),
+  step: 0, nextTime: 0, timer: null, raf: 0, watch: 0, queue: [], listeners: new Set(),
 };
+const STALL_MS = 900; // if the audio clock hasn't moved by then, the context is stuck
 
 export const metro = {
   get running() { return m.running; },
@@ -43,8 +44,20 @@ export const metro = {
     m.raf = requestAnimationFrame(frame);
     keepAwake(true);
     emit({ type: 'start' });
+    // Everything (sound, count, grid) runs on the audio clock. If iOS never lets it
+    // start, stop cleanly and say so, instead of showing "Stop" with nothing moving.
+    const t0 = ctx.currentTime;
+    clearTimeout(m.watch);
+    m.watch = setTimeout(() => {
+      if (!m.running || getCtx() !== ctx || ctx.currentTime > t0 + 0.05) return;
+      // 'stalled' goes out before 'stop', so listeners can still tell whose run it was.
+      emit({ type: 'stalled', state: ctx.state });
+      metro.stop();
+      markStale();
+    }, STALL_MS);
   },
   stop() {
+    clearTimeout(m.watch);
     if (!m.running) return;
     m.running = false;
     clearInterval(m.timer); cancelAnimationFrame(m.raf);
@@ -54,6 +67,9 @@ export const metro = {
   },
   on(fn) { m.listeners.add(fn); return () => m.listeners.delete(fn); },
 };
+
+// The chord for a given bar of the loop, or null when there are no chords.
+const chordAt = bar => m.chords.length ? m.chords[Math.floor(bar / m.barsPerChord) % m.chords.length] : null;
 
 function emit(ev) { m.listeners.forEach(fn => { try { fn(ev); } catch (e) { console.error(e); } }); }
 
@@ -74,13 +90,13 @@ function schedule() {
       setTimeout(() => { metro.stop(); emit({ type: 'finished' }); }, wait);
       return;
     }
-    const chordName = m.chords.length ? m.chords[Math.floor(Math.max(0, playBar) / m.barsPerChord) % m.chords.length] : null;
+    const chordName = chordAt(Math.max(0, playBar));
     const isBeat = stepInBar % 2 === 0;
     const sym = pat.grid[stepInBar];
     if (isBeat && (m.click || counting)) click(t, stepInBar === 0, false);
     if (!counting && m.strums && chordName && sym !== '-') strum(CHORDS[chordName].frets, t, sym);
     const ev = { type: 'step', time: t, step: m.step, bar: playBar, counting, stepInBar, beat: stepInBar / 2, isBeat, sym, chord: chordName,
-      nextChord: m.chords.length ? m.chords[Math.floor((Math.max(0, playBar) + 1) / m.barsPerChord) % m.chords.length] : null };
+      nextChord: chordAt(Math.max(0, playBar) + 1) };
     m.queue.push(ev);
     emit({ ...ev, type: 'sched' });
     m.nextTime += 60 / m.bpm / 2;

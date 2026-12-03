@@ -62,12 +62,14 @@ export function render(main, arg, params) {
     history.replaceState(null, '', `#/chords/${n}`);
     playChord(n);
   }
-  main.addEventListener('click', e => {
+  // `main` outlives this view, so its listener must be removed in cleanup.
+  const onMainClick = e => {
     const p = e.target.closest('[data-pick]');
     if (p) { pick(p.dataset.pick); if (matchMedia('(max-width: 899px)').matches) $('#sel-card').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     const pr = e.target.closest('[data-pair]');
     if (pr) { const [a, b] = pr.dataset.pair.split('-'); $('#pa').value = a; $('#pb').value = b; setPair(); }
-  });
+  };
+  main.addEventListener('click', onMainClick);
 
   function setPair() {
     pair = [$('#pa').value, $('#pb').value];
@@ -126,5 +128,5 @@ export function render(main, arg, params) {
 
   setPair();
   if (params.get('drill')) setTimeout(() => $('#drill').scrollIntoView({ behavior: 'smooth' }), 50);
-  return () => { clearInterval(timer); if (stopPlayer) stopPlayer(); };
+  return () => { clearInterval(timer); if (stopPlayer) stopPlayer(); main.removeEventListener('click', onMainClick); };
 }

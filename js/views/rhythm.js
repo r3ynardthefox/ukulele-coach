@@ -1,7 +1,7 @@
 import { metro, PATTERNS } from '../metronome.js';
 import { CHORDS } from '../../data/chords.js';
-import { gridHTML, gridMark } from '../widgets.js';
-import { unlock, getCtx } from '../audio.js';
+import { gridHTML, gridMark, replay, STALL_MSG } from '../widgets.js';
+import { getCtx } from '../audio.js';
 import * as store from '../store.js';
 
 const LOOPS = ['Am7', 'C', 'C Am', 'Am F', 'C Am F G7', 'C G Am F', 'C F C G7'];
@@ -28,6 +28,7 @@ export function render(main, _arg, params) {
           </div>
           <button class="btn play huge" id="play">Play</button>
         </div>
+        <p class="stage-msg" id="stage-msg" role="status"></p>
       </div>
     </div>
   </section>
@@ -98,7 +99,19 @@ export function render(main, _arg, params) {
 
   let mode = 'free'; // free | check | cal
   let run = 0;       // bumped on every start, so a late 'finished' from an old run is ignored
+  let stalls = 0;
   offs.push(metro.on(ev => {
+    if (ev.type === 'start') $('#stage-msg').textContent = '';
+    if (ev.type === 'stalled') {
+      stalls++;
+      // One message, next to the button that restarts what stalled.
+      const btn = mode === 'cal' ? 'Calibrate' : mode === 'check' ? 'Start check' : 'Play';
+      const msg = stalls === 1
+        ? (mode === 'free' ? STALL_MSG : `The ${mode === 'cal' ? 'calibration' : 'check'} stopped because the sound didn't start. Tap ${btn} again.`)
+        : `Still no sound. Close this tab, open the app again, and tap ${btn} once the page has loaded.`;
+      if (mode === 'free') $('#stage-msg').textContent = msg;
+      else { mode = 'free'; $('#pad').classList.remove('live'); $('#result').textContent = msg; }
+    }
     if (ev.type === 'start' || ev.type === 'stop') {
       const playing = metro.running && mode === 'free';
       $('#play').textContent = playing ? 'Stop' : 'Play';
@@ -112,7 +125,7 @@ export function render(main, _arg, params) {
     if (ev.isBeat) {
       $('#count').textContent = ev.beat + 1;
       main.querySelectorAll('#dots span').forEach(d => d.className = +d.dataset.b === ev.beat ? (ev.beat === 0 ? 'on one' : 'on') : '');
-      const st = $('.stage'); st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash');
+      replay($('.stage'), 'flash');
     }
     if (ev.chord && mode === 'free') {
       $('#chord-now').textContent = ev.chord;
@@ -126,7 +139,8 @@ export function render(main, _arg, params) {
     if (metro.running) { metro.stop(); return; }
     run++; mode = 'free'; $('#pad').classList.remove('live'); metro.start(config());
   });
-  main.addEventListener('click', e => {
+  // `main` outlives this view, so its listener must be removed in cleanup.
+  const onMainClick = e => {
     const b = e.target.closest('[data-bpm]'); if (b) setBpm(R.bpm + +b.dataset.bpm);
     const p = e.target.closest('[data-pat]');
     if (p) {
@@ -141,7 +155,9 @@ export function render(main, _arg, params) {
       $('#chord-now').textContent = firstChord(R.chord); $('#chord-next').textContent = '';
       restartIfRunning();
     }
-  });
+  };
+  main.addEventListener('click', onMainClick);
+  offs.push(() => main.removeEventListener('click', onMainClick));
   $('#custom-loop').addEventListener('input', e => {
     const v = e.target.value;
     const ok = parseLoop(v);
@@ -153,12 +169,14 @@ export function render(main, _arg, params) {
   $('#opt-click').addEventListener('change', e => { R.click = e.target.checked; save(); restartIfRunning(); });
   $('#opt-two').addEventListener('change', e => { R.bars2 = e.target.checked; save(); restartIfRunning(); });
 
-  function setBpm(v) {
-    R.bpm = Math.min(160, Math.max(40, Math.round(v))); save();
+  function setBpm(v, persist = true) {
+    R.bpm = Math.min(160, Math.max(40, Math.round(v))); if (persist) save();
     $('#bpm').value = R.bpm; $('#bpm-out').textContent = R.bpm; $('.cb').textContent = R.bpm;
     if (metro.running && mode === 'free') metro.set({ bpm: R.bpm });
   }
-  $('#bpm').addEventListener('input', e => setBpm(+e.target.value));
+  // While dragging, only update the screen and the metronome; save once on release.
+  $('#bpm').addEventListener('input', e => setBpm(+e.target.value, false));
+  $('#bpm').addEventListener('change', save);
 
   let taps = [];
   $('#tap-tempo').addEventListener('click', () => {
@@ -186,7 +204,6 @@ export function render(main, _arg, params) {
   showCalib(); showHistory();
 
   function begin(m) {
-    unlock();
     run++; mode = m; targets = []; hits = [];
     $('#result').textContent = m === 'cal' ? 'Calibrating: tap on each click, as accurately as you can.' : 'Count-in… then tap every beat.';
     $('#pad').classList.add('live');
@@ -202,7 +219,7 @@ export function render(main, _arg, params) {
     if (!ctx || mode === 'free' || !metro.running) return;
     const lag = e && e.timeStamp ? Math.max(0, (performance.now() - e.timeStamp) / 1000) : 0;
     hits.push(ctx.currentTime - lag);
-    $('#pad').classList.remove('hit'); void $('#pad').offsetWidth; $('#pad').classList.add('hit');
+    replay($('#pad'), 'hit');
   }
   $('#pad').addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
   const onKey = e => { if (e.code === 'Space' && mode !== 'free') { e.preventDefault(); tap(e); } };

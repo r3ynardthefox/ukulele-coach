@@ -1,9 +1,15 @@
 // Shared pieces: chord diagrams, strum grids and a compact player used inside lessons.
 import { CHORDS, chordNotes } from '../data/chords.js';
 import { PATTERNS, metro } from './metronome.js';
-import { unlock, strum, pluck, fretFreq, getCtx } from './audio.js';
+import { unlock, strum, pluck, fretFreq, STRINGS } from './audio.js';
 
 const STR = ['G', 'C', 'E', 'A'];
+
+// Shown by the lesson player and the Rhythm stage when the metronome reports 'stalled'.
+export const STALL_MSG = "The sound didn't start: Safari kept the audio paused. Tap Play again.";
+
+// Restart a one-shot CSS animation class (remove, force a reflow, add back).
+export function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
 // Upright neck drawn as a printed chord box: nut at top, strings G C E A left to right, 5 frets.
 export function chordSVG(name, cls = '') {
@@ -39,6 +45,7 @@ export function gridMark(root, i) {
 }
 
 export function playChord(name, dir = 'D') { unlock(); strum(CHORDS[name].frets, 0, dir); }
+export function playString(i) { unlock(); pluck(STRINGS[i].freq, 0, 0.7); }
 export function arpeggio(name) {
   const ctx = unlock(); if (!ctx) return;
   CHORDS[name].frets.forEach((f, i) => pluck(fretFreq(i, f), ctx.currentTime + 0.05 + i * 0.45, 0.55));
@@ -76,10 +83,13 @@ export function player(el, preset) {
         <div class="stepper"><button class="btn icon" data-act="slower" aria-label="Slower">−</button><span class="bpm"><b>${p.bpm}</b> BPM</span><button class="btn icon" data-act="faster" aria-label="Faster">+</button></div>
       </div>
       ${chords ? `<p class="pl-seq">Loop: ${chords.map(c => `<b>${c}</b>`).join(' → ')}${p.barsPerChord > 1 ? ` (${p.barsPerChord} bars each)` : ''}</p>` : ''}
+      <p class="pl-msg" role="status"></p>
     </div>`;
   const $ = s => el.querySelector(s);
   let mine = false;
   const off = metro.on(ev => {
+    if (ev.type === 'start') $('.pl-msg').textContent = '';
+    if (ev.type === 'stalled' && mine) $('.pl-msg').textContent = STALL_MSG;
     if (ev.type === 'stop' || ev.type === 'start') { mine = false; $('.play').textContent = 'Play'; $('.player').classList.remove('running'); gridMark(el, -1); $('.pl-count').textContent = '–'; }
     if (!mine || ev.type !== 'step') return;
     gridMark(el, ev.stepInBar);
@@ -87,11 +97,12 @@ export function player(el, preset) {
       const cnt = $('.pl-count');
       cnt.textContent = ev.counting ? `${ev.beat + 1}…` : ev.beat + 1;
       cnt.classList.toggle('one', ev.beat === 0);
-      cnt.classList.remove('pulse'); void cnt.offsetWidth; cnt.classList.add('pulse');
+      replay(cnt, 'pulse');
     }
     if (ev.chord && chords) { $('.pl-now').textContent = ev.chord; const n = $('.pl-next b'); if (n) n.textContent = ev.nextChord; }
   });
-  el.addEventListener('click', e => {
+  // `el` can be reused for a new player (Chords swaps pairs), so cleanup removes this.
+  const onClick = e => {
     const a = e.target.closest('[data-act]'); if (!a) return;
     if (a.dataset.act === 'toggle') {
       if (mine && metro.running) { metro.stop(); mine = false; return; }
@@ -102,8 +113,9 @@ export function player(el, preset) {
       $('.bpm b').textContent = p.bpm;
       if (mine) metro.set({ bpm: p.bpm });
     }
-  });
-  return () => { off(); if (mine) metro.stop(); };
+  };
+  el.addEventListener('click', onClick);
+  return () => { off(); el.removeEventListener('click', onClick); if (mine) metro.stop(); };
 }
 
 export const ICONS = {
@@ -113,4 +125,3 @@ export const ICONS = {
   chords: '<svg viewBox="0 0 24 24"><path d="M5 3h14M5 3v18M10 3v18M14 3v18M19 3v18M5 9h14M5 15h14"/><circle cx="14" cy="12" r="2"/></svg>',
   log: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3"/></svg>',
 };
-export { getCtx };

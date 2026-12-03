@@ -13,10 +13,22 @@ export const STRINGS = [
 
 export function getCtx() { return ctx; }
 
+// If the audio clock never starts (iOS can leave a context stuck), the metronome
+// marks it stale; the next tap then throws it away and builds a fresh one inside
+// that tap, which iOS does allow to start.
+let stale = false;
+export function markStale() { stale = true; }
+
 export function unlock() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!recording) applySession('playback'); // set before (re)creating the context
+  if (ctx && (stale || ctx.state === 'closed')) {
+    try { ctx.close(); } catch (e) { /* already closed */ }
+    ctx = null; master = null; cache.clear();
+  }
+  stale = false;
   if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
     ctx = new AC({ latencyHint: 'interactive' });
     master = ctx.createGain();
     master.gain.value = 0.9;
@@ -26,14 +38,20 @@ export function unlock() {
     const s = ctx.createBufferSource();
     s.buffer = b; s.connect(master); s.start(0);
   }
-  setSession('playback');
-  if (ctx.state !== 'running') ctx.resume();
+  if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
   return ctx;
 }
 
-// Safari 17+: 'playback' lets sound play with the ringer switch on silent.
+// Safari 17+: 'playback' lets sound play with the ringer switch on silent; the tuner
+// switches to 'play-and-record' while the mic is on. Only touch the session when the
+// type actually changes, and never flip it back to 'playback' while recording.
+let recording = false;
+function applySession(type) {
+  try { const s = navigator.audioSession; if (s && s.type !== type) s.type = type; } catch (e) { /* unsupported */ }
+}
 export function setSession(type) {
-  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* unsupported */ }
+  recording = type === 'play-and-record';
+  applySession(type);
 }
 
 function pluckBuffer(freq) {

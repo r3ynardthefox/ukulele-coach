@@ -130,6 +130,7 @@ export function render(main) {
     const lvl = m => !m ? 0 : m <= 10 ? 1 : m <= 20 ? 2 : m <= 30 ? 3 : 4;
     let s = DOW.map((d, i) => `<text x="${left + (i + 0.5) * cw}" y="14" class="lab" text-anchor="middle">${d}</text>`).join('');
     let ribbons = '', cells = '';
+    const todayKey = today();
     for (let w = 0; w < WEEKS; w++) {
       const rowDate = addDays(start, w * 7);
       if (w % 2 === 0 || WEEKS <= 6) s += `<text x="${left - 8}" y="${top + (w + 0.5) * ch + 5}" class="lab" text-anchor="end">${rowDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>`;
@@ -140,7 +141,7 @@ export function render(main) {
         const future = date > now;
         const m = mins[key] || 0;
         if (m && d > 0 && mins[ymd(addDays(date, -1))]) ribbons += `<rect x="${cx - cw}" y="${cy - size * 0.22}" width="${cw}" height="${size * 0.44}" class="ribbon"/>`;
-        const isToday = key === today();
+        const isToday = key === todayKey;
         if (isToday) cells += `<rect x="${cx - size / 2 - 5}" y="${cy - size / 2 - 5}" width="${size + 10}" height="${size + 10}" rx="${size * 0.28 + 4}" class="today-ring"/>`;
         cells += future ? '' : `<rect x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${size * 0.28}" class="c${lvl(m)}${isToday ? ' today' : ''}" data-d="${key}" data-m="${m}"><title>${key}${isToday ? ' (today)' : ''}: ${m ? m + ' min' : 'no practice'}</title></rect>`;
       }
@@ -156,7 +157,7 @@ export function render(main) {
   ro.observe(cal);
 
   // Timer: the start time is stored, so it survives switching tabs or reloading.
-  function elapsedMin() { return st.timer ? Math.max(1, Math.round((Date.now() - st.timer.start) / 60000)) : 0; }
+  const stoppedMin = () => Math.max(1, Math.round((st.timer.stopped - st.timer.start) / 60000));
   function showTimer() {
     if (!st.timer) { $('#timer').textContent = '0:00'; return; }
     const sec = Math.floor((Date.now() - st.timer.start) / 1000);
@@ -171,7 +172,7 @@ export function render(main) {
     $('#timer').classList.toggle('running', running);
     clearInterval(tick);
     if (running) { tick = setInterval(showTimer, 500); keepAwake(true); }
-    if (st.timer && st.timer.stopped) $('#t-min').textContent = `${Math.max(1, Math.round((st.timer.stopped - st.timer.start) / 60000))} min`;
+    if (st.timer && st.timer.stopped) $('#t-min').textContent = `${stoppedMin()} min`;
     showTimer();
   }
   $('#timer-btn').addEventListener('click', () => {
@@ -182,7 +183,7 @@ export function render(main) {
   });
   $('#timer-save').addEventListener('submit', e => {
     e.preventDefault();
-    const minutes = Math.max(1, Math.round((st.timer.stopped - st.timer.start) / 60000));
+    const minutes = stoppedMin();
     const date = ymd(new Date(st.timer.start));
     store.update(s => { s.timer = null; });
     store.addSession({ date, minutes, note: $('#t-note').value.trim() });
