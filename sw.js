@@ -1,6 +1,6 @@
 // Offline support: app files are cached; pages update in the background.
 // Bump VERSION whenever you change any file so phones pick up the new copy.
-const VERSION = 'uke-coach-v3';
+const VERSION = 'uke-coach-v4';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/app.js', 'js/audio.js', 'js/metronome.js', 'js/store.js', 'js/widgets.js',

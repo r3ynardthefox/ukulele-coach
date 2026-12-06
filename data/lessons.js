@@ -114,8 +114,9 @@ export const UNITS = [
         id: 'timing', title: 'Check your timing', goal: 'Run the timing check and see whether you tend to rush or drag.',
         steps: [
           'Open the Rhythm tab and go to “Timing check”.',
-          'Do the one-time calibration first. It measures your phone’s audio delay so the scores are fair.',
-          'Start the check at 70 BPM and tap the big pad on every beat.',
+          'Set the tempo to 70 BPM with − and + next to Play.',
+          'Tap “Calibrate at 70 BPM” and tap along with the click. It measures your phone’s audio delay at this tempo, so the scores are fair.',
+          'Then tap “Start check at 70 BPM” and tap the big pad on every beat.',
           'Look at the marks: marks left of the centre line mean you were early (rushing), marks to the right mean late (dragging).',
           'Aim for an average within ±30 ms. Come back to this check every few days.',
         ],

@@ -1,8 +1,11 @@
 import { metro, PATTERNS } from '../metronome.js';
 import { CHORDS } from '../../data/chords.js';
 import { gridHTML, gridMark, replay, STALL_MSG } from '../widgets.js';
-import { getCtx } from '../audio.js';
+import { getCtx, audioGen } from '../audio.js';
 import * as store from '../store.js';
+
+// Audio setup the calibration was made with, for this page load only (see audioGen).
+let calGen = null;
 
 const LOOPS = ['Am7', 'C', 'C Am', 'Am F', 'C Am F G7', 'C G Am F', 'C F C G7'];
 
@@ -62,9 +65,9 @@ export function render(main, _arg, params) {
     <div class="wrap check-grid">
       <div>
         <h2>Timing check</h2>
-        <p>After a one-bar count-in, tap the pad on every beat for 4 bars. Each tap is drawn as a mark: left of the line is early (rushing), right is late (dragging).</p>
+        <p>After a one-bar count-in, tap the pad on every beat for 4 bars. Each tap is drawn as a mark: left of the line is early (rushing), right is late (dragging). Calibrate first at the same tempo, so the delay of your phone's speaker and screen isn't counted against you.</p>
         <p class="calib" id="calib"></p>
-        <div class="btnrow"><button class="btn solid" id="start-check">Start check at <span class="cb">${R.bpm}</span> BPM</button><button class="btn ghost" id="start-cal">Calibrate</button></div>
+        <div class="btnrow"><button class="btn solid" id="start-check">Start check at <span class="cb">${R.bpm}</span> BPM</button><button class="btn ghost" id="start-cal">Calibrate at <span class="cb">${R.bpm}</span> BPM</button></div>
         <ul class="history" id="history"></ul>
       </div>
       <div>
@@ -171,7 +174,7 @@ export function render(main, _arg, params) {
 
   function setBpm(v, persist = true) {
     R.bpm = Math.min(160, Math.max(40, Math.round(v))); if (persist) save();
-    $('#bpm').value = R.bpm; $('#bpm-out').textContent = R.bpm; $('.cb').textContent = R.bpm;
+    $('#bpm').value = R.bpm; $('#bpm-out').textContent = R.bpm; main.querySelectorAll('.cb').forEach(c => c.textContent = R.bpm); showCalib();
     if (metro.running && mode === 'free') metro.set({ bpm: R.bpm });
   }
   // While dragging, only update the screen and the metronome; save once on release.
@@ -192,10 +195,16 @@ export function render(main, _arg, params) {
   // ---- Timing check ----
   let targets = [], hits = [];
   const st = store.get();
+  const calOk = bpm => st.calibrated && st.calBpm && Math.abs(st.calBpm - bpm) <= 10 && (calGen === null || calGen === audioGen());
   function showCalib() {
-    $('#calib').innerHTML = st.calibrated
-      ? `Calibrated: taps are corrected by <b>${Math.round(st.latency)} ms</b>. Recalibrate if you switch to headphones.`
-      : 'Not calibrated yet. Calibrate once first: it measures the delay between the click and your tap on this device, so scores are fair.';
+    const c = $('#calib'); if (!c) return;
+    c.innerHTML = !st.calibrated || !st.calBpm
+      ? 'Not calibrated yet. Calibrate once at the tempo you want to check: it measures the delay between the click and your tap on this device, so scores are fair.'
+      : Math.abs(st.calBpm - R.bpm) > 10
+        ? `Calibrated at ${st.calBpm} BPM. Calibrate again at ${R.bpm} BPM for a fair score at this tempo.`
+        : calGen !== null && calGen !== audioGen()
+          ? 'The sound restarted since you calibrated (for example after using the tuner). Calibrate again for a fair score.'
+          : `Calibrated at ${st.calBpm} BPM: taps are corrected by <b>${Math.round(st.latency)} ms</b>. Calibrate again if you switch to headphones.`;
   }
   function showHistory() {
     const h = st.taps.slice(-5).reverse();
@@ -205,11 +214,13 @@ export function render(main, _arg, params) {
 
   function begin(m) {
     run++; mode = m; targets = []; hits = [];
-    $('#result').textContent = m === 'cal' ? 'Calibrating: tap on each click, as accurately as you can.' : 'Count-in… then tap every beat.';
+    $('#result').textContent = m === 'cal'
+      ? 'Count-in… then tap along with the click, like you are strumming. The first bar is a warm-up.'
+      : 'Count-in… then tap every beat.';
     $('#pad').classList.add('live');
     drawStrip([]);
     const beats3 = PATTERNS[R.pattern].beats === 3;
-    metro.start({ bpm: m === 'cal' ? 90 : R.bpm, pattern: beats3 ? 'beats3' : 'beats', chords: [], strums: false, click: true, countIn: 1, stopAfterBars: m === 'cal' ? 3 : 4 });
+    metro.start({ bpm: R.bpm, pattern: beats3 ? 'beats3' : 'beats', chords: [], strums: false, click: true, countIn: 1, stopAfterBars: m === 'cal' ? 5 : 4 });
   }
   $('#start-check').addEventListener('click', () => begin('check'));
   $('#start-cal').addEventListener('click', () => begin('cal'));
@@ -217,7 +228,9 @@ export function render(main, _arg, params) {
   function tap(e) {
     const ctx = getCtx();
     if (!ctx || mode === 'free' || !metro.running) return;
-    const lag = e && e.timeStamp ? Math.max(0, (performance.now() - e.timeStamp) / 1000) : 0;
+    // How long ago the finger actually touched; ignored if the browser's timestamp looks wrong.
+    const ago = e && e.timeStamp ? (performance.now() - e.timeStamp) / 1000 : 0;
+    const lag = ago >= 0 && ago <= 0.15 ? ago : 0;
     hits.push(ctx.currentTime - lag);
     replay($('#pad'), 'hit');
   }
@@ -226,7 +239,10 @@ export function render(main, _arg, params) {
   window.addEventListener('keydown', onKey);
   offs.push(() => window.removeEventListener('keydown', onKey));
 
-  function match(latencyMs) {
+  // Pairs each beat with its nearest unused tap within half a beat of latencyMs + centreMs.
+  // Calibration centres the window on the delay the browser reports, so a large delay
+  // (e.g. Bluetooth) at a fast tempo isn't paired with the next click.
+  function match(latencyMs, centreMs = 0) {
     const beat = 60 / metro.bpm;
     const used = new Set();
     const res = targets.map(t => {
@@ -234,7 +250,7 @@ export function render(main, _arg, params) {
       hits.forEach((h, i) => {
         if (used.has(i)) return;
         const d = (h - t) * 1000 - latencyMs;
-        if (Math.abs(d) < beat * 500 && (best === null || Math.abs(d) < Math.abs(best.d))) best = { d, i };
+        if (d >= centreMs - beat * 500 && d < centreMs + beat * 500 && (best === null || Math.abs(d) < Math.abs(best.d))) best = { d, i };
       });
       if (best) used.add(best.i);
       return best ? best.d : null;
@@ -247,14 +263,32 @@ export function render(main, _arg, params) {
     $('#pad').classList.remove('live');
     $('#play').textContent = 'Play'; $('.stage').classList.remove('running');
     if (m === 'cal') {
-      const d = match(0).filter(v => v !== null).sort((a, b) => a - b);
-      if (d.length < 5) { $('#result').textContent = 'Not enough taps to calibrate. Try again and tap on every click.'; return; }
-      st.latency = d[Math.floor(d.length / 2)]; st.calibrated = true; store.save();
-      showCalib(); drawStrip(match(st.latency));
-      $('#result').textContent = `Done. Your device's delay is about ${Math.round(st.latency)} ms. Now start the check.`;
+      const perBar = PATTERNS[metro.pattern].beats; // the metre this run used, even if a chip was tapped meanwhile
+      const ctx = getCtx();
+      const prior = ((ctx && ctx.outputLatency) || 0) * 1000 + ((ctx && ctx.baseLatency) || 0) * 1000 + 60;
+      const all = match(0, prior);
+      const d = all.slice(perBar).filter(v => v !== null).sort((a, b) => a - b); // the first bar is a warm-up
+      if (d.length < 8) { drawStrip(all); $('#result').textContent = 'Not enough taps to calibrate. Try again and tap on every click.'; return; }
+      const q = f => d[Math.floor(f * (d.length - 1))];
+      const median = (d[Math.floor((d.length - 1) / 2)] + d[Math.ceil((d.length - 1) / 2)]) / 2;
+      const spread = (q(0.75) - q(0.25)) / 2; // half the interquartile range: robust to a stray tap
+      if (spread > 40) {
+        drawStrip(all.map(v => v === null ? null : v - median));
+        $('#result').textContent = `Your taps were too uneven to calibrate (about ±${Math.round(spread)} ms). Try again: keep tapping steadily with the click, not after it.`;
+        return;
+      }
+      if (median < -50) {
+        drawStrip(all.slice(perBar));
+        $('#result').textContent = `Your taps came well before the click (about ${Math.round(-median)} ms). Try again at a slower tempo, tapping together with the click.`;
+        return;
+      }
+      st.latency = median; st.calBpm = metro.bpm; st.calibrated = true; store.save(); calGen = audioGen();
+      showCalib(); drawStrip(all.slice(perBar).map(v => v === null ? null : v - median));
+      $('#result').textContent = `Done at ${metro.bpm} BPM. Your phone's delay plus your own timing come to about ${Math.round(median)} ms, and your taps were steady to about ±${Math.round(spread)} ms. Now start the check.`;
       return;
     }
-    const d = match(st.latency);
+    const used = st.calBpm ? st.latency : 0; // pre-tempo-matched calibrations are not trusted
+    const d = match(used);
     const got = d.filter(v => v !== null);
     drawStrip(d);
     if (!got.length) { $('#result').textContent = 'No taps landed near the beat. Try again!'; return; }
@@ -264,7 +298,11 @@ export function render(main, _arg, params) {
     const missed = d.length - got.length;
     const lean = Math.abs(avg) < 15 ? 'right on the beat on average' : avg < 0 ? `${Math.round(-avg)} ms early on average (rushing)` : `${Math.round(avg)} ms late on average (dragging)`;
     const steady = spread < 25 ? 'very steady' : spread < 50 ? 'fairly steady' : 'a bit uneven';
-    $('#result').innerHTML = `<b class="score">${score}%</b> You were ${lean}, and ${steady} (±${Math.round(spread)} ms).${missed ? ` Missed ${missed} beat${missed > 1 ? 's' : ''}.` : ''}${st.calibrated ? '' : ' <i>Calibrate for fairer scores.</i>'}`;
+    const fair = calOk(metro.bpm);
+    const raw = Math.round(avg + used);
+    showCalib();
+    $('#result').innerHTML = `<b class="score">${score}%</b> You were ${lean}, and ${steady} (±${Math.round(spread)} ms).${missed ? ` Missed ${missed} beat${missed > 1 ? 's' : ''}.` : ''}${fair ? '' : ` <i>Calibrate at ${metro.bpm} BPM for a fairer score.</i>`}`
+      + `<details class="nums"><summary>Numbers</summary>Average tap ${raw ? `${Math.abs(raw)} ms ${raw > 0 ? 'after' : 'before'} the click` : 'right on the click'}, corrected by ${Math.round(used)} ms${st.calBpm ? ` (calibrated at ${st.calBpm} BPM)` : ''}. Check at ${metro.bpm} BPM.</details>`;
     st.taps.push({ date: store.today(), bpm: metro.bpm, score, avg: Math.round(avg), spread: Math.round(spread) });
     st.taps = st.taps.slice(-50); store.save(); showHistory();
   }

@@ -18,7 +18,7 @@ export const PATTERNS = {
 const m = {
   running: false, bpm: 70, pattern: 'down4', chords: ['C'], barsPerChord: 1,
   strums: true, click: true, countIn: 0, stopAfterBars: 0,
-  step: 0, nextTime: 0, timer: null, raf: 0, watch: 0, queue: [], listeners: new Set(),
+  step: 0, nextTime: 0, timer: null, raf: 0, watch: 0, end: 0, queue: [], listeners: new Set(),
 };
 const STALL_MS = 900; // if the audio clock hasn't moved by then, the context is stuck
 
@@ -57,7 +57,7 @@ export const metro = {
     }, STALL_MS);
   },
   stop() {
-    clearTimeout(m.watch);
+    clearTimeout(m.watch); clearTimeout(m.end);
     if (!m.running) return;
     m.running = false;
     clearInterval(m.timer); cancelAnimationFrame(m.raf);
@@ -87,7 +87,7 @@ function schedule() {
       // Let the last notes ring, then stop on the audio clock.
       const wait = Math.max(0, (t - ctx.currentTime) * 1000);
       clearInterval(m.timer);
-      setTimeout(() => { metro.stop(); emit({ type: 'finished' }); }, wait);
+      m.end = setTimeout(() => { metro.stop(); emit({ type: 'finished' }); }, wait);
       return;
     }
     const chordName = chordAt(Math.max(0, playBar));

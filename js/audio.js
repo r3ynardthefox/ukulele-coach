@@ -13,6 +13,11 @@ export const STRINGS = [
 
 export function getCtx() { return ctx; }
 
+// Goes up whenever the audio setup changes (new context, or the session type
+// switches, e.g. the tuner's mic). A timing calibration only holds for one setup.
+let gen = 0;
+export const audioGen = () => gen;
+
 // If the audio clock never starts (iOS can leave a context stuck), the metronome
 // marks it stale; the next tap then throws it away and builds a fresh one inside
 // that tap, which iOS does allow to start.
@@ -29,7 +34,7 @@ export function unlock() {
   }
   stale = false;
   if (!ctx) {
-    ctx = new AC({ latencyHint: 'interactive' });
+    ctx = new AC({ latencyHint: 'interactive' }); gen++;
     master = ctx.createGain();
     master.gain.value = 0.9;
     master.connect(ctx.destination);
@@ -47,7 +52,7 @@ export function unlock() {
 // type actually changes, and never flip it back to 'playback' while recording.
 let recording = false;
 function applySession(type) {
-  try { const s = navigator.audioSession; if (s && s.type !== type) s.type = type; } catch (e) { /* unsupported */ }
+  try { const s = navigator.audioSession; if (s && s.type !== type) { s.type = type; gen++; } } catch (e) { /* unsupported */ }
 }
 export function setSession(type) {
   recording = type === 'play-and-record';

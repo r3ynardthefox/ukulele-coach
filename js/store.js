@@ -7,6 +7,7 @@ const blank = () => ({
   timer: null,         // {start: epoch ms} while the practice timer runs
   latency: 0,          // tap latency correction in ms (from calibration)
   calibrated: false,
+  calBpm: 0,           // tempo the calibration was made at (0 = before calibration was tempo-matched)
   taps: [],            // timing-check results {date, bpm, score, avg, spread}
   drillBest: {},       // 'C-Am' -> changes per minute
   rhythm: { bpm: 70, beats: 4, pattern: 'down4', chord: 'C', strums: true, click: true },
