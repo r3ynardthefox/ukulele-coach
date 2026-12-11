@@ -76,7 +76,7 @@ b{font-weight:700}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-weight:700;font-size:16px;line-height:1.1;font-family:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .btn:hover{background:var(--tint)}
 .btn:active{transform:translateY(1px)}
-.btn:focus-visible,.chip:focus-visible,.lib-chord:focus-visible,.pad:focus-visible,.counter:focus-visible,.ref-btn:focus-visible,.lesson-row:focus-visible,.continue:focus-visible,.back:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btn:focus-visible,.chip:focus-visible,.lib-chord:focus-visible,.pad:focus-visible,.ref-btn:focus-visible,.lesson-row:focus-visible,.continue:focus-visible,.back:focus-visible,.fix-in:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .btn.solid{background:var(--ink);color:var(--paper)}
 .btn.solid:hover{background:color-mix(in oklab,var(--ink) 86%,var(--paper))}
 .btn.ghost{border-color:var(--rule)}
@@ -365,14 +365,26 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:4px 0}
 .drill-box{background:var(--paper);border:2px solid var(--ink);border-radius:16px;padding:18px;display:grid;gap:12px}
 .drill-top{display:flex;justify-content:space-between;align-items:baseline}
 .clock{font:400 42px var(--display);font-variant-numeric:tabular-nums lining-nums}
-.drill-pair{font:400 26px var(--display)}
-.counter{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:170px;border-radius:12px;border:2.5px dashed var(--faded);background:var(--paper);color:var(--faded);font-family:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.counter b{font:400 88px/1 var(--display);font-variant-numeric:tabular-nums lining-nums}
-.counter span{font-size:16px}
+.drill-state{font-weight:700;font-size:15px;color:var(--faded)}
+.pair-shapes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+.ps{margin:0;padding:8px 6px 4px;border:2px solid transparent;border-radius:12px;text-align:center}
+.ps .chord-svg{max-width:118px;margin:0 auto}
+.ps figcaption b{font:400 30px/1.2 var(--display);padding:0 .2em}
+.ps.now{border-color:var(--ink)}
+.ps.now figcaption b{background:var(--swipe);color:var(--on-hi)}
+.ps-arrow{font-size:26px;color:var(--faded)}
+.counter{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:120px;border-radius:12px;border:2.5px dashed var(--faded);background:var(--paper);color:var(--faded)}
+.counter b{font:400 72px/1 var(--display);font-variant-numeric:tabular-nums lining-nums}
+.counter span{font-size:16px;font-weight:700}
 .counter.live{background:var(--plate);border:2.5px solid var(--plate);color:var(--on-plate)}
-.counter.live:active{background:color-mix(in oklab,var(--on-plate) 18%,var(--plate))}
-.counter:disabled{cursor:default}
-.drill-box .hint{min-height:1.2em;margin:0}
+.fix{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;font-weight:700}
+.fix b{font:400 28px var(--display);min-width:2ch;text-align:center;font-variant-numeric:tabular-nums lining-nums}
+.fix-in{width:5.5em;min-height:46px;font:400 24px var(--display);text-align:center;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink)}
+.moves{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.moves li.stay{font-weight:700}
+.moves li.back{list-style:none;margin-left:-1.2em;color:var(--faded);font-size:15px}
+.drill-box .hint{min-height:1.2em;margin:0;color:var(--ink);font-weight:700}
+@media(max-width:899px) and (max-height:700px){.ps .chord-svg{max-width:84px}.ps figcaption b{font-size:24px}.counter{min-height:96px}.counter b{font-size:56px}}
 
 /* ---------- Log ---------- */
 .log-grid{display:grid;gap:26px}

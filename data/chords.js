@@ -33,3 +33,45 @@ export function chordNotes(name) {
   CHORDS[name].frets.forEach((f, i) => { const n = noteName(OPEN[i] + f); if (!seen.includes(n)) seen.push(n); });
   return seen;
 }
+
+// How each finger gets from one chord shape to the next, in plain words, anchors first.
+const FINGER = ['', 'index', 'middle', 'ring', 'little'];
+const STRING = ['G', 'C', 'E', 'A'];
+function spots(name) { // finger -> { fret, strings } (one finger can lie across strings)
+  const c = CHORDS[name], m = new Map();
+  c.fingers.forEach((f, s) => {
+    if (!f) return;
+    const p = m.get(f) || { fret: c.frets[s], strings: [] };
+    p.strings.push(s); m.set(f, p);
+  });
+  return m;
+}
+const spot = p => p.strings.length > 1
+  ? `fret ${p.fret}, lying flat across the ${p.strings.map(s => STRING[s]).join(', ')} strings`
+  : `the ${STRING[p.strings[0]]} string, fret ${p.fret}`;
+const fname = f => `${FINGER[f]} finger (${f})`;
+const ORDER = { stay: 0, slide: 1, move: 2, add: 3, lift: 4 };
+
+export function fingerMoves(a, b) {
+  const A = spots(a), B = spots(b), out = [];
+  for (const [f, p] of B) {
+    const q = A.get(f);
+    const sameStrings = q && q.strings.join() === p.strings.join();
+    if (!q) out.push({ kind: 'add', text: `Put your ${fname(f)} on ${spot(p)}.` });
+    else if (sameStrings && q.fret === p.fret) out.push({ kind: 'stay', text: `Your ${fname(f)} stays where it is: keep it pressed down.` });
+    else if (sameStrings) out.push({ kind: 'slide', text: `Slide your ${fname(f)} along the string to fret ${p.fret}, without lifting it.` });
+    else if (q.fret === p.fret && p.strings.some(s => q.strings.includes(s))) {
+      // Same fret, and it already covers part of the new spot: a barre grows or shrinks.
+      const off = q.strings.filter(s => !p.strings.includes(s)).map(s => STRING[s]);
+      out.push({ kind: 'stay', text: p.strings.length > 1 && !off.length
+        ? `Keep your ${fname(f)} down at fret ${p.fret} and lay it flat across the ${p.strings.map(s => STRING[s]).join(', ')} strings.`
+        : `Keep your ${fname(f)} down on ${spot(p)}${off.length ? `, and lift it off the ${off.join(', ')} string${off.length > 1 ? 's' : ''}` : ''}.` });
+    }
+    else out.push({ kind: 'move', text: `Move your ${fname(f)} to ${spot(p)}.` });
+  }
+  const lift = [...A.keys()].filter(f => !B.has(f)).sort();
+  if (lift.length) out.push({ kind: 'lift', text: lift.length > 1
+    ? `Lift your ${lift.map(f => `${FINGER[f]} (${f})`).join(' and ')} fingers off.`
+    : `Lift your ${fname(lift[0])} off.` });
+  return out.sort((x, y) => ORDER[x.kind] - ORDER[y.kind]);
+}

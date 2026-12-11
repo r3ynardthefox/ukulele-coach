@@ -171,14 +171,14 @@ export function render(main) {
     $('#timer-save').hidden = !(st.timer && st.timer.stopped);
     $('#timer').classList.toggle('running', running);
     clearInterval(tick);
-    if (running) { tick = setInterval(showTimer, 500); keepAwake(true); }
+    if (running) { tick = setInterval(showTimer, 500); keepAwake(true, 'timer'); }
     if (st.timer && st.timer.stopped) $('#t-min').textContent = `${stoppedMin()} min`;
     showTimer();
   }
   $('#timer-btn').addEventListener('click', () => {
     if (!st.timer) store.update(s => { s.timer = { start: Date.now() }; });
     else store.update(s => { s.timer.stopped = Date.now(); });
-    if (st.timer.stopped) keepAwake(false);
+    if (st.timer.stopped) keepAwake(false, 'timer');
     timerUI();
   });
   $('#timer-save').addEventListener('submit', e => {

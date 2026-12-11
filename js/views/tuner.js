@@ -1,4 +1,5 @@
-import { unlock, pluck, STRINGS, setSession, keepAwake } from '../audio.js';
+import { pluck, STRINGS } from '../audio.js';
+import { openMic, micError } from '../mic.js';
 import { noteName } from '../../data/chords.js';
 import { playString } from '../widgets.js';
 
@@ -34,7 +35,7 @@ const PEG = [{ x: 52, y: 70 }, { x: 52, y: 150 }, { x: 188, y: 150 }, { x: 188, 
 
 export function render(main) {
   let target = -1;        // locked string index, -1 = auto
-  let loopTimer = null, raf = 0, stream = null, analyser = null, hist = [];
+  let loopTimer = null, raf = 0, mic = null, analyser = null, hist = [], opening = 0;
   main.innerHTML = `
   <section class="band tune-stage">
     <div class="wrap tune-grid">
@@ -84,7 +85,7 @@ export function render(main) {
     pegs.forEach((p, j) => p.classList.toggle('sel', j === target));
     if (target >= 0) playString(i);
     setLoop();
-    if (!stream) { $('#note').textContent = target >= 0 ? STRINGS[target].name : '–'; $('#hz').textContent = target >= 0 ? `${STRINGS[target].freq.toFixed(1)} Hz reference` : 'Start the mic, then pluck a string'; }
+    if (!mic) { $('#note').textContent = target >= 0 ? STRINGS[target].name : '–'; $('#hz').textContent = target >= 0 ? `${STRINGS[target].freq.toFixed(1)} Hz reference` : 'Start the mic, then pluck a string'; }
   }
   pegs.forEach((p, i) => {
     p.addEventListener('click', () => selectPeg(i));
@@ -97,32 +98,26 @@ export function render(main) {
   $('#repeat').addEventListener('change', () => { if ($('#repeat').checked && target < 0) selectPeg(0); else setLoop(); });
 
   $('#mic').addEventListener('click', async () => {
-    if (stream) { stopMic(); return; }
-    const ctx = unlock();
-    if (!window.isSecureContext || !navigator.mediaDevices) { $('#mic-msg').textContent = 'The microphone only works over HTTPS (or on localhost). Open the site from its https:// address.'; return; }
+    if (mic || opening) { stopMic(); return; }
+    const tok = opening = Date.now();
     try {
-      setSession('play-and-record');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      await ctx.resume();
-      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
-      ctx.createMediaStreamSource(stream).connect(analyser);
+      const m = await openMic(2048);
+      if (opening !== tok) { m.close(); return; } // stopped or left while the mic was opening
+      mic = m; analyser = m.analyser; opening = 0;
       $('#mic').textContent = 'Stop microphone';
       $('#mic-msg').textContent = 'Listening… pluck one string.';
-      keepAwake(true);
       loop();
     } catch (err) {
-      setSession('playback'); stream = null;
-      $('#mic-msg').textContent = err.name === 'NotAllowedError'
-        ? 'Microphone access was blocked. On iPhone: Settings › Safari › Microphone, or tap “aA” in the address bar › Website Settings.'
-        : `Couldn't start the microphone (${err.name}).`;
+      if (opening !== tok) return;
+      opening = 0;
+      $('#mic-msg').textContent = micError(err);
     }
   });
 
   function stopMic() {
     cancelAnimationFrame(raf);
-    if (stream) stream.getTracks().forEach(t => t.stop());
-    stream = null; analyser = null; hist = [];
-    setSession('playback'); keepAwake(false);
+    if (mic) mic.close();
+    mic = null; analyser = null; hist = []; opening = 0;
     $('#mic').textContent = 'Use microphone'; $('#mic-msg').textContent = ''; setAdvice('&nbsp;');
     show(null);
   }
@@ -147,7 +142,7 @@ export function render(main) {
       needleEl.setAttribute('transform', 'rotate(0 150 150)');
       gaugeEl.classList.remove('good', 'near');
       advEl.classList.remove('good');
-      if (stream) { noteEl.textContent = '–'; hzEl.textContent = 'Pluck a string'; setAdvice('&nbsp;'); }
+      if (mic) { noteEl.textContent = '–'; hzEl.textContent = 'Pluck a string'; setAdvice('&nbsp;'); }
       pegs.forEach(p => p.classList.remove('hear'));
       return;
     }

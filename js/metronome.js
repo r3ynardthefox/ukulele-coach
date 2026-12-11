@@ -42,7 +42,7 @@ export const metro = {
     m.timer = setInterval(schedule, 25);
     schedule();
     m.raf = requestAnimationFrame(frame);
-    keepAwake(true);
+    keepAwake(true, 'metro');
     emit({ type: 'start' });
     // Everything (sound, count, grid) runs on the audio clock. If iOS never lets it
     // start, stop cleanly and say so, instead of showing "Stop" with nothing moving.
@@ -62,7 +62,7 @@ export const metro = {
     m.running = false;
     clearInterval(m.timer); cancelAnimationFrame(m.raf);
     m.queue = [];
-    keepAwake(false);
+    keepAwake(false, 'metro');
     emit({ type: 'stop' });
   },
   on(fn) { m.listeners.add(fn); return () => m.listeners.delete(fn); },

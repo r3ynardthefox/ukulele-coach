@@ -14,7 +14,7 @@ export const STRINGS = [
 export function getCtx() { return ctx; }
 
 // Goes up whenever the audio setup changes (new context, or the session type
-// switches, e.g. the tuner's mic). A timing calibration only holds for one setup.
+// switches, e.g. the mic in the tuner or the chord-change drill). A timing calibration only holds for one setup.
 let gen = 0;
 export const audioGen = () => gen;
 
@@ -123,11 +123,28 @@ export function click(when, accent = false, soft = false) {
   o.start(t); o.stop(t + 0.06);
 }
 
-// Keep the phone screen on while practising.
-let lock = null;
-export async function keepAwake(on) {
-  try {
-    if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
-    if (!on && lock) { await lock.release(); lock = null; }
-  } catch (e) { lock = null; }
+// Keep the phone screen on while practising. Several things can want it at once (the
+// metronome, the mic, the drill, the practice timer), so each asks under its own name
+// and the screen may sleep only when none of them still wants it.
+const owners = new Set();
+let lock = null, pending = false;
+export function keepAwake(on, owner = 'app') {
+  if (on) owners.add(owner); else owners.delete(owner);
+  syncLock();
 }
+function syncLock() {
+  if (owners.size && !lock && !pending && navigator.wakeLock) {
+    pending = true;
+    navigator.wakeLock.request('screen').then(l => {
+      pending = false;
+      lock = l;
+      l.addEventListener('release', () => { if (lock === l) lock = null; });
+      if (!owners.size) syncLock(); // everyone let go while we waited
+    }, () => { pending = false; });
+  } else if (!owners.size && lock) {
+    const l = lock; lock = null;
+    l.release().catch(() => {});
+  }
+}
+// iOS drops the lock when the page is hidden; take it back when it returns.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) syncLock(); });

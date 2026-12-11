@@ -203,7 +203,7 @@ export function render(main, _arg, params) {
       : Math.abs(st.calBpm - R.bpm) > 10
         ? `Calibrated at ${st.calBpm} BPM. Calibrate again at ${R.bpm} BPM for a fair score at this tempo.`
         : calGen !== null && calGen !== audioGen()
-          ? 'The sound restarted since you calibrated (for example after using the tuner). Calibrate again for a fair score.'
+          ? 'The sound restarted since you calibrated (for example after the tuner or the chord-change drill used the microphone). Calibrate again for a fair score.'
           : `Calibrated at ${st.calBpm} BPM: taps are corrected by <b>${Math.round(st.latency)} ms</b>. Calibrate again if you switch to headphones.`;
   }
   function showHistory() {

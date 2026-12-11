@@ -1,9 +1,9 @@
 // Offline support: app files are cached; pages update in the background.
 // Bump VERSION whenever you change any file so phones pick up the new copy.
-const VERSION = 'uke-coach-v4';
+const VERSION = 'uke-coach-v5';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
-  'js/app.js', 'js/audio.js', 'js/metronome.js', 'js/store.js', 'js/widgets.js',
+  'js/app.js', 'js/audio.js', 'js/mic.js', 'js/metronome.js', 'js/store.js', 'js/widgets.js',
   'js/views/learn.js', 'js/views/rhythm.js', 'js/views/tuner.js', 'js/views/chords.js', 'js/views/log.js',
   'data/lessons.js', 'data/chords.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
